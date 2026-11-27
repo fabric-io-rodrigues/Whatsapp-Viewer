@@ -6,7 +6,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'samples', 'node_modules'] },
+  { ignores: ['dist', 'samples', 'node_modules', '**/*.local.test.ts'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -21,6 +21,8 @@ export default tseslint.config(
       globals: { ...globals.browser },
     },
     rules: {
+      // Com noUncheckedIndexedAccess, `!` em grupos de regex já validados é intencional.
+      '@typescript-eslint/no-non-null-assertion': 'off',
       // Conteúdo das conversas nunca deve ser injetado como HTML.
       'no-restricted-syntax': [
         'error',

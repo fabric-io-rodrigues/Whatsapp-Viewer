@@ -21,3 +21,6 @@ Thumbs.db
 
 # Claude Code (config local)
 .claude/settings.local.json
+
+# Testes locais contra samples/ (nunca versionar)
+*.local.test.ts
