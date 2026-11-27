@@ -108,7 +108,7 @@ export function ChatList() {
 function ChatListItem({ chat, me }: { chat: ChatRecord; me: string | undefined }) {
   const owner = chat.me ?? me;
   const last = chat.lastMessage;
-  let preview = '';
+  let preview = 'Nenhuma mensagem';
   if (last) {
     const prefix =
       owner && last.author === owner

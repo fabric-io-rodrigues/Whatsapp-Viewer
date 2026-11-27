@@ -23,9 +23,10 @@ const DOCUMENT_META = /^(.+?)\s•\s(?:(\d+)\s(?:páginas?|pages?|Seiten?|pagine
 const ANDROID_OMITTED =
   /^<(?:Mídia oculta|Media omitted|Multimedia omitido|Medien ausgeschlossen|Médias omis|Media omessi)>$/i;
 
-// iOS: "imagem ocultada", "image omitted"…
+// iOS: "imagem ocultada", "image omitted"… (algumas ferramentas escrevem entre < >)
 const IOS_OMITTED: [RegExp, MediaKind][] = [
   [/^(?:imagem|image|imagen|foto)\s(?:ocultad[ao]|omitid[ao]|omitted|oculta)$/i, 'image'],
+  [/^(?:mensagem de [áa]lbum|album message|mensaje de [áa]lbum)$/i, 'image'],
   [/^(?:vídeo|video)\s(?:ocultad[ao]|omitid[ao]|omitted|oculto)$/i, 'video'],
   [/^(?:áudio|audio)\s(?:ocultad[ao]|omitid[ao]|omitted|oculto)$/i, 'audio'],
   [/^(?:figurinha|sticker)\s(?:ocultad[ao]|omitid[ao]|omitted|oculta)$/i, 'sticker'],
@@ -45,6 +46,9 @@ const EDITED_SUFFIX =
 
 const CALL =
   /^(?:Chamada de (voz|vídeo)(?: perdida)?|(Voice|Video) call|Missed (voice|video) call|Llamada (?:perdida )?de (voz|video)|Videollamada perdida)\b/i;
+
+const BARE_CALL =
+  /^(?:-\s*)?\[(Ligação|Ligação de vídeo|Chamada|Chamada de vídeo|Call|Voice call|Video call|Llamada|Videollamada)\]$/i;
 
 const LOCATION =
   /^(?:Localização|Location|Ubicación)(\s(?:em tempo real|ao vivo|live|en tiempo real))?:\s*(https?:\/\/\S+)/i;
@@ -109,9 +113,11 @@ export function extractMarkers(rawText: string): MarkerResult {
     flags.omittedMedia = 'other';
     return { text: '', flags, lrmUnknown: false };
   }
+  const unbracketed = trimmed.replace(/^<(.+)>$/, '$1').trim();
   for (const [re, kind] of IOS_OMITTED) {
-    if (re.test(trimmed)) {
+    if (re.test(unbracketed)) {
       flags.omittedMedia = kind;
+      if (/[áa]lbum/i.test(unbracketed)) flags.album = true;
       return { text: '', flags, lrmUnknown: false };
     }
   }
@@ -119,6 +125,13 @@ export function extractMarkers(rawText: string): MarkerResult {
   if (DELETED.test(trimmed)) {
     flags.deleted = true;
     return { text: '', flags, lrmUnknown: false };
+  }
+
+  // Registro de ligação de algumas ferramentas de exportação: "- [Ligação]".
+  const bareCall = BARE_CALL.exec(trimmed);
+  if (bareCall) {
+    flags.call = /v[ií]deo/i.test(bareCall[1]!) ? 'video' : 'voice';
+    return { text: bareCall[1]!, flags, lrmUnknown: false };
   }
 
   const call = CALL.exec(trimmed);

@@ -3,6 +3,7 @@ import { ArrowLeft, HardDrive, ShieldAlert, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { MePicker } from '@/components/MePicker';
+import { clearMediaUrlCache } from '@/hooks/useMediaUrl';
 import { db } from '@/core/db';
 import { clearAllData, getStorageUsage, type StorageUsage } from '@/core/storage';
 import { formatBytes, plural } from '@/lib/format';
@@ -66,7 +67,10 @@ export function SettingsPage() {
                 'Apagar todas as conversas e mídias guardadas neste navegador? Os arquivos .zip originais não são afetados.',
               )
             ) {
-              void clearAllData().then(() => navigate('/importar'));
+              void clearAllData().then(() => {
+                clearMediaUrlCache();
+                navigate('/importar');
+              });
             }
           }}
           className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-400 dark:hover:bg-red-500/10"

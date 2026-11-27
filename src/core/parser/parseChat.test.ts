@@ -204,3 +204,52 @@ describe('erros', () => {
     expect(() => parseChat('isto não é uma conversa\nnem isto')).toThrow(ChatParseError);
   });
 });
+
+describe('exportações vazias e marcadores entre < >', () => {
+  const NOTICE = 'As mensagens e as ligações são protegidas com a criptografia de ponta a ponta.';
+
+  it('arquivo vazio vira conversa sem mensagens', () => {
+    const chat = parseChat('\n');
+    expect(chat.messages).toHaveLength(0);
+    expect(chat.participants).toEqual([]);
+    expect(chat.warnings).toHaveLength(1);
+  });
+
+  it('só o aviso de criptografia vira conversa vazia com mensagem de sistema', () => {
+    const chat = parseChat(`${NOTICE}\r\n`);
+    expect(chat.messages).toHaveLength(1);
+    expect(chat.messages[0]?.flags?.system).toBe(true);
+  });
+
+  it('reconhece mídia oculta entre < > e álbum', () => {
+    const text = [
+      NOTICE,
+      '[1/14/26, 2:51:31 PM] Ana Souza: <imagem ocultada>',
+      '[1/14/26, 2:52:00 PM] Ana Souza: <vídeo omitido>',
+      '[1/14/26, 2:53:00 PM] Bruno Lima: <figurinha omitida>',
+      '[1/14/26, 2:54:00 PM] Bruno Lima: <Mensagem de album>',
+    ].join('\r\n');
+    const chat = parseChat(text);
+    expect(chat.dateOrder).toBe('mdy');
+    expect(chat.messages[0]?.flags?.system).toBe(true);
+    expect(chat.messages.slice(1).map((m) => m.flags?.omittedMedia)).toEqual([
+      'image',
+      'video',
+      'sticker',
+      'image',
+    ]);
+    expect(chat.messages[4]?.flags?.album).toBe(true);
+    expect(chat.messages.slice(1).every((m) => m.text === '')).toBe(true);
+  });
+
+  it('registro de ligação sem autor vira chamada', () => {
+    const chat = parseChat(
+      ['[1/14/26, 7:14:39 PM] - [Ligação]', '[1/14/26, 7:20:00 PM] Ana Souza: oi'].join('\n'),
+    );
+    expect(chat.messages[0]).toMatchObject({
+      author: null,
+      text: 'Ligação',
+      flags: { system: true, call: 'voice' },
+    });
+  });
+});

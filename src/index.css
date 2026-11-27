@@ -60,3 +60,33 @@ body {
   @apply bg-slate-100 text-slate-900 antialiased dark:bg-chat-bg-dark dark:text-slate-100;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Barra de progresso do player de áudio. */
+.audio-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--color-brand-600) var(--progress, 0%),
+    rgb(148 163 184 / 0.45) var(--progress, 0%)
+  );
+  cursor: pointer;
+}
+.audio-range:disabled {
+  cursor: default;
+}
+.audio-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--color-brand-600);
+}
+.audio-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-brand-600);
+}

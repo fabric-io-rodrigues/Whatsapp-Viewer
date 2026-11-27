@@ -174,10 +174,54 @@ describe('importFile', () => {
   it('rejeita arquivos que não são conversas', async () => {
     const file = new File(['qualquer coisa'], 'notas.txt');
     await expect(importFile(file, deps())).rejects.toBeInstanceOf(ImportError);
-    const zip = await makeZip('vazio.zip', [], {});
-    await expect(importFile(zip, deps())).rejects.toBeInstanceOf(ImportError);
+    // zip sem nenhum .txt de conversa
+    const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false });
+    await writer.add('foto.jpg', new Uint8ArrayReader(PHOTO));
+    const noChat = new File([await writer.close()], 'fotos.zip');
+    await expect(importFile(noChat, deps())).rejects.toBeInstanceOf(ImportError);
+    // .zip que não é zip (ex.: página HTML salva com o nome errado)
+    const fake = new File(['<!doctype html><html></html>'], 'conversa.zip');
+    await expect(importFile(fake, deps())).rejects.toThrow(/não é um .zip válido/);
     await expect(importFile(new File(['x'], 'foto.jpg'), deps())).rejects.toBeInstanceOf(
       ImportError,
     );
+  });
+
+  it('importa exportação vazia sem erro e a substitui depois por uma com mensagens', async () => {
+    const empty = await makeZip('Ana Souza.zip', ['', ''], {}, 1);
+    const first = await importFile(empty, deps());
+    expect(first.chats[0]).toMatchObject({
+      title: 'Ana Souza',
+      empty: true,
+      messageCount: 0,
+      outcome: 'created',
+    });
+
+    // Só com o aviso de criptografia: continua vazia e é a mesma conversa.
+    const notice = await makeZip(
+      'Ana Souza.zip',
+      ['As mensagens e as ligações são protegidas com a criptografia de ponta a ponta.', ''],
+      {},
+      2,
+    );
+    const second = await importFile(notice, deps());
+    expect(second.chats[0]).toMatchObject({ empty: true, outcome: 'unchanged' });
+    expect(await db.chats.count()).toBe(1);
+
+    // Exportação com mensagens (título igual): substitui a vazia.
+    const full = await makeZip('WhatsApp Chat - Ana Souza.zip', HEADER, {}, 3);
+    const third = await importFile(full, deps());
+    expect(third.chats[0]).toMatchObject({
+      chatId: first.chats[0]!.chatId,
+      empty: false,
+      outcome: 'merged',
+      messageCount: 4,
+    });
+
+    // E uma vazia depois não apaga nada.
+    const emptyAgain = await makeZip('Ana Souza.zip', [''], {}, 4);
+    const fourth = await importFile(emptyAgain, deps());
+    expect(fourth.chats[0]).toMatchObject({ outcome: 'unchanged', messageCount: 4 });
+    expect(await db.chats.count()).toBe(1);
   });
 });

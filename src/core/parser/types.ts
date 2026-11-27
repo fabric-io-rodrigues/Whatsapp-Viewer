@@ -31,6 +31,8 @@ export interface MessageFlags {
   location?: { url: string; live?: boolean };
   /** Enquete. */
   poll?: boolean;
+  /** Álbum de fotos (aparece como um marcador único quando a mídia não vem junto). */
+  album?: boolean;
 }
 
 export interface ParsedMessage {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatTitleFromFileName } from './chatTitle';
+import { chatTitleForZipEntry, chatTitleFromFileName } from './chatTitle';
 import { parseTime } from './dates';
 import { mediaKindFromFileName, mimeTypeFromFileName } from './media';
 
@@ -17,8 +17,21 @@ describe('chatTitleFromFileName', () => {
     expect(chatTitleFromFileName(input)).toBe(expected);
   });
 
-  it('retorna null para _chat.txt', () => {
+  it('retorna null para nomes genéricos', () => {
     expect(chatTitleFromFileName('_chat.txt')).toBeNull();
+    expect(chatTitleFromFileName('chat.txt')).toBeNull();
+  });
+});
+
+describe('chatTitleForZipEntry', () => {
+  it('usa o .txt quando segue o padrão do WhatsApp', () => {
+    expect(chatTitleForZipEntry('Conversa do WhatsApp com Ana.txt', 'export.zip')).toBe('Ana');
+  });
+
+  it('usa o nome do zip quando o .txt é genérico', () => {
+    expect(chatTitleForZipEntry('_chat.txt', 'WhatsApp Chat - Ana.zip')).toBe('Ana');
+    expect(chatTitleForZipEntry('chat.txt', 'Bruno Lima.zip')).toBe('Bruno Lima');
+    expect(chatTitleForZipEntry('chat.txt', '+55 11 90000-0000.zip')).toBe('+55 11 90000-0000');
   });
 });
 

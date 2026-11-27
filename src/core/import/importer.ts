@@ -8,12 +8,12 @@ import type { AppDB, ChatRecord, MediaRecord, MessageRecord } from '@/core/db/sc
 import { titleKey } from '@/core/db/schema';
 import type { MediaWriter } from '@/core/media/mediaStore';
 import { deleteMediaFiles } from '@/core/media/mediaStore';
-import { chatTitleFromFileName } from '@/core/parser/chatTitle';
+import { chatTitleForZipEntry, chatTitleFromFileName } from '@/core/parser/chatTitle';
 import { mediaKindFromFileName } from '@/core/parser/media';
 import { parseChat } from '@/core/parser/parseChat';
 import { ChatParseError, type ParsedChat } from '@/core/parser/types';
 import { messageKeys } from './keys';
-import { SAME_CHAT_MIN_OVERLAP, overlapRatio, planMerge } from './merge';
+import { SAME_CHAT_MIN_OVERLAP, overlapRatio, planMerge, type MergePlan } from './merge';
 
 export type ImportPhase = 'reading' | 'parsing' | 'saving' | 'media';
 
@@ -37,6 +37,8 @@ export interface ImportedChat {
   addedMessages: number;
   /** Anexos citados na conversa que não vieram no zip. */
   mediaMissing: number;
+  /** A conversa não tem nenhuma mensagem (só avisos de sistema, ou nada). */
+  empty: boolean;
   warnings: string[];
 }
 
@@ -117,7 +119,11 @@ export async function importFile(
   try {
     if (isZip) {
       reader = new ZipReader(new BlobReader(file), { useWebWorkers: false });
-      const entries = await reader.getEntries();
+      const entries = await reader.getEntries().catch(() => {
+        throw new ImportError(
+          'Não foi possível abrir o arquivo: ele não é um .zip válido ou está corrompido.',
+        );
+      });
       const files = entries.filter(
         (e): e is FileEntry => !e.directory && !e.filename.startsWith('__MACOSX/'),
       );
@@ -128,10 +134,7 @@ export async function importFile(
             throw new ImportError(`O arquivo de conversa "${base}" é grande demais.`);
           }
           const text = await entry.getData(new TextWriter());
-          const title =
-            base === '_chat.txt'
-              ? chatTitleFromFileName(file.name)
-              : (chatTitleFromFileName(base) ?? chatTitleFromFileName(file.name));
+          const title = chatTitleForZipEntry(base, file.name);
           sources.push({ text, title });
         } else {
           mediaEntries.set(base, entry);
@@ -204,7 +207,14 @@ async function importChat(
   if (target) {
     const existing = await db.messages.where('chatId').equals(target.id).sortBy('seq');
     const toKeyed = (m: Omit<MessageRecord, 'chatId'>) => ({ ...m, system: !!m.flags?.system });
-    const plan = planMerge(existing.map(toKeyed), incoming.map(toKeyed));
+    const hasUserMessages = (list: readonly { flags?: { system?: boolean } }[]) =>
+      list.some((m) => !m.flags?.system);
+    // Exportação vazia nunca apaga mensagens; uma existente vazia é substituída.
+    const plan: MergePlan<ReturnType<typeof toKeyed>> = !hasUserMessages(incoming)
+      ? { kind: 'keep' }
+      : !hasUserMessages(existing)
+        ? { kind: 'replace', messages: incoming.map(toKeyed) }
+        : planMerge(existing.map(toKeyed), incoming.map(toKeyed));
 
     let finalMessages: Omit<MessageRecord, 'chatId'>[] | null = null;
     if (plan.kind === 'replace') {
@@ -317,13 +327,19 @@ async function findSameChat(
     ts: m.ts,
     system: !!m.flags?.system,
   }));
+  const incomingIsEmpty = incomingKeyed.every((m) => m.system);
   let best: { chat: ChatRecord; ratio: number } | null = null;
   for (const chat of candidates) {
     const msgs = await db.messages.where('chatId').equals(chat.id).toArray();
-    const ratio = overlapRatio(
-      msgs.map((m) => ({ key: m.key, ts: m.ts, system: !!m.flags?.system })),
-      incomingKeyed,
-    );
+    const keyed = msgs.map((m) => ({ key: m.key, ts: m.ts, system: !!m.flags?.system }));
+    // Exportação vazia (de qualquer um dos lados): não há conteúdo para comparar,
+    // então vale o nome da conversa.
+    const ratio =
+      incomingIsEmpty || keyed.every((m) => m.system)
+        ? chat.titleKey === key
+          ? 1
+          : 0
+        : overlapRatio(keyed, incomingKeyed);
     if (ratio >= SAME_CHAT_MIN_OVERLAP && (!best || ratio > best.ratio)) best = { chat, ratio };
   }
   return best?.chat ?? null;
@@ -481,6 +497,7 @@ function summarize(chat: ChatRecord, outcome: ImportedChat['outcome']): Imported
     outcome,
     addedMessages: 0,
     mediaMissing: 0,
+    empty: !chat.lastMessage,
     warnings: chat.warnings,
   };
 }

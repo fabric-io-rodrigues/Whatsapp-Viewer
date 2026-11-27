@@ -3,11 +3,13 @@ import {
   CheckCircle2,
   FileArchive,
   FileText,
+  Info,
   Loader2,
   XCircle,
   X,
 } from 'lucide-react';
 import type { ImportedChat } from '@/core/import/client';
+import { EMPTY_CHAT_WARNING } from '@/core/parser/parseChat';
 import { formatBytes, formatDateRange, plural } from '@/lib/format';
 import { useImportQueue, type QueueItem } from '@/state/importQueue';
 
@@ -127,20 +129,25 @@ function ChatSummary({ chat, alreadyImported }: { chat: ImportedChat; alreadyImp
         text: 'Já importado',
         cls: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
       }
-    : chat.outcome === 'created'
+    : chat.empty
       ? {
-          text: 'Nova',
-          cls: 'bg-brand-100 text-brand-900 dark:bg-brand-900/50 dark:text-brand-100',
+          text: 'Sem mensagens',
+          cls: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
         }
-      : chat.outcome === 'merged'
+      : chat.outcome === 'created'
         ? {
-            text: `Mesclada · +${plural(chat.addedMessages, 'mensagem', 'mensagens')}`,
-            cls: 'bg-sky-100 text-sky-900 dark:bg-sky-900/40 dark:text-sky-100',
+            text: 'Nova',
+            cls: 'bg-brand-100 text-brand-900 dark:bg-brand-900/50 dark:text-brand-100',
           }
-        : {
-            text: 'Sem novidades',
-            cls: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
-          };
+        : chat.outcome === 'merged'
+          ? {
+              text: `Mesclada · +${plural(chat.addedMessages, 'mensagem', 'mensagens')}`,
+              cls: 'bg-sky-100 text-sky-900 dark:bg-sky-900/40 dark:text-sky-100',
+            }
+          : {
+              text: 'Sem novidades',
+              cls: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+            };
 
   return (
     <li className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-white/5">
@@ -150,22 +157,32 @@ function ChatSummary({ chat, alreadyImported }: { chat: ImportedChat; alreadyImp
           {badge.text}
         </span>
       </div>
-      <p className="mt-1 text-slate-500 dark:text-slate-400">
-        {plural(chat.messageCount, 'mensagem', 'mensagens')} ·{' '}
-        {plural(chat.mediaCount, 'mídia', 'mídias')} · {formatDateRange(chat.firstTs, chat.lastTs)}
-      </p>
+      {chat.empty ? (
+        <p className="mt-1 flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+          <Info className="size-4 shrink-0" aria-hidden />
+          Esta exportação não contém mensagens.
+        </p>
+      ) : (
+        <p className="mt-1 text-slate-500 dark:text-slate-400">
+          {plural(chat.messageCount, 'mensagem', 'mensagens')} ·{' '}
+          {plural(chat.mediaCount, 'mídia', 'mídias')} ·{' '}
+          {formatDateRange(chat.firstTs, chat.lastTs)}
+        </p>
+      )}
       {chat.mediaMissing > 0 && (
         <p className="mt-1 text-slate-500 dark:text-slate-400">
           {plural(chat.mediaMissing, 'anexo não veio', 'anexos não vieram')} no arquivo (exportação
           sem mídia?).
         </p>
       )}
-      {chat.warnings.map((w) => (
-        <p key={w} className="mt-1 flex items-start gap-1.5 text-amber-700 dark:text-amber-400">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {w}
-        </p>
-      ))}
+      {chat.warnings
+        .filter((w) => w !== EMPTY_CHAT_WARNING)
+        .map((w) => (
+          <p key={w} className="mt-1 flex items-start gap-1.5 text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {w}
+          </p>
+        ))}
     </li>
   );
 }

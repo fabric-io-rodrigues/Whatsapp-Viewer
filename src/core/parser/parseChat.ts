@@ -21,9 +21,15 @@ const GROUP_HINTS =
  * Função pura: não acessa DOM, arquivos nem rede.
  */
 export function parseChat(input: string, options: ParseOptions = {}): ParsedChat {
-  const lines = normalizeText(input).split('\n');
+  const normalized = normalizeText(input);
+  const lines = normalized.split('\n');
   const format = detectFormat(lines);
   if (!format) {
+    // Exportação sem nenhuma mensagem: arquivo vazio ou só com o aviso de criptografia.
+    const text = stripBidi(normalized).trim();
+    if (!text || (lines.length <= 5 && ENCRYPTION_NOTICE.test(text))) {
+      return emptyChat(text);
+    }
     throw new ChatParseError('O arquivo não parece ser uma conversa exportada do WhatsApp.');
   }
 
@@ -80,7 +86,7 @@ export function parseChat(input: string, options: ParseOptions = {}): ParsedChat
       seq: messages.length,
       ts,
       author,
-      text: system ? stripBidi(fullText).trim() : markers.text,
+      text: system && !markers.flags.call ? stripBidi(fullText).trim() : markers.text,
     };
     if (markers.attachment) msg.attachment = markers.attachment;
     if (Object.keys(flags).length > 0) msg.flags = flags;
@@ -116,6 +122,28 @@ export function parseChat(input: string, options: ParseOptions = {}): ParsedChat
     firstTs,
     lastTs,
     warnings,
+  };
+}
+
+/** Aviso de criptografia que abre toda conversa exportada. */
+const ENCRYPTION_NOTICE =
+  /criptografia de ponta a ponta|end-to-end encrypted|cifrad[oa]s? de extremo a extremo/i;
+
+export const EMPTY_CHAT_WARNING = 'Esta exportação não contém mensagens.';
+
+function emptyChat(notice: string): ParsedChat {
+  return {
+    format: 'ios',
+    dateOrder: 'dmy',
+    dateOrderAmbiguous: false,
+    messages: notice
+      ? [{ seq: 0, ts: 0, author: null, text: notice, flags: { system: true } }]
+      : [],
+    participants: [],
+    isGroup: false,
+    firstTs: null,
+    lastTs: null,
+    warnings: [EMPTY_CHAT_WARNING],
   };
 }
 
