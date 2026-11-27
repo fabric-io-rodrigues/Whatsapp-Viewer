@@ -17,6 +17,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@tanstack/react-virtual": "^3.14.28",
     "@zip.js/zip.js": "^2.25.0",
     "comlink": "^4.4.2",
     "dexie": "^4.4.7",
