@@ -51,6 +51,9 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
   },
+  worker: {
+    format: 'es',
+  },
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
   },
