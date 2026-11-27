@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+/*
+ * Dark mode:
+ * - automático (segue o sistema) quando <html> não tem data-theme;
+ * - forçado com data-theme="dark" | "light".
+ */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  --color-brand-50: #e7fbef;
+  --color-brand-100: #c3f5d7;
+  --color-brand-400: #3ddc84;
+  --color-brand-500: #25d366;
+  --color-brand-600: #1fae55;
+  --color-brand-700: #128c7e;
+  --color-brand-900: #075e54;
+
+  --color-chat-bg: #efeae2;
+  --color-chat-bg-dark: #0b141a;
+  --color-panel-dark: #111b21;
+  --color-panel-2-dark: #202c33;
+
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-slate-100 text-slate-900 antialiased dark:bg-chat-bg-dark dark:text-slate-100;
+  -webkit-tap-highlight-color: transparent;
+}

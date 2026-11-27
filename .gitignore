@@ -1,0 +1,23 @@
+# Conversas reais — NUNCA versionar
+/samples/
+
+# Planejamento interno
+plano.md
+
+# Node / build
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Editores / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+.env*
+
+# Claude Code (config local)
+.claude/settings.local.json
