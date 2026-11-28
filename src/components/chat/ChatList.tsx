@@ -7,6 +7,7 @@ import { db, type ChatRecord } from '@/core/db';
 import { isSelfAlias } from '@/core/import/merge';
 import { useGlobalMe } from '@/hooks/useMe';
 import { formatListDate, searchKey } from '@/lib/chatUtils';
+import { tokenize } from '@/lib/whatsappFormat';
 import { ChatAvatar } from './ChatAvatar';
 import { MessageResults } from './MessageResults';
 
@@ -149,7 +150,8 @@ function ChatListItem({ chat, me }: { chat: ChatRecord; me: string | undefined }
         : chat.isGroup && last.author
           ? `${last.author}: `
           : '';
-    preview = prefix + (last.text || (last.kind ? (KIND_LABEL[last.kind] ?? 'Anexo') : ''));
+    preview =
+      prefix + (plainText(last.text) || (last.kind ? (KIND_LABEL[last.kind] ?? 'Anexo') : ''));
   }
 
   return (
@@ -173,4 +175,13 @@ function ChatListItem({ chat, me }: { chat: ChatRecord; me: string | undefined }
       </div>
     </NavLink>
   );
+}
+
+/** Prévia sem os marcadores de formatação do WhatsApp (*negrito*, _itálico_…). */
+function plainText(text: string): string {
+  return tokenize(text)
+    .map(function flat(t): string {
+      return 'children' in t ? t.children.map(flat).join('') : t.text;
+    })
+    .join('');
 }

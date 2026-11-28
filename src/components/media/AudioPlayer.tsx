@@ -1,4 +1,4 @@
-import { Download, Headphones, Mic, Pause, Play } from 'lucide-react';
+import { Download, Headphones, Mic, Pause, Play, UserRound } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -7,6 +7,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { isSelfAlias } from '@/core/import/merge';
 import { useMediaUrl } from '@/hooks/useMediaUrl';
 import { initials } from '@/lib/chatUtils';
 import { friendlyFileName } from '@/lib/files';
@@ -162,8 +163,8 @@ export function AudioPlayer({ chatId, fileName, voice, mine, author, meta }: Pro
       </button>
     ) : voice ? (
       <span className="relative shrink-0" aria-hidden>
-        <span className="grid size-12 place-items-center rounded-full bg-slate-300 text-sm font-semibold text-white dark:bg-slate-600">
-          {author ? initials(author) : <Mic className="size-5" />}
+        <span className="grid size-12 place-items-center rounded-full bg-slate-400 text-sm font-semibold text-white dark:bg-slate-600">
+          {author && !isSelfAlias(author) ? initials(author) : <UserRound className="size-6" />}
         </span>
         <span className="absolute bottom-0 left-0 grid size-5 place-items-center rounded-full bg-white text-sky-500 shadow-sm dark:bg-bubble-in-dark">
           <Mic className="size-3.5" />

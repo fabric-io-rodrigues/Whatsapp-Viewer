@@ -119,6 +119,11 @@ export const MessageBubble = memo(function MessageBubble({
   );
 });
 
+/** Texto que é só a linha "Localização: <link>" (já mostrada como link). */
+function isOnlyLocation(text: string): boolean {
+  return /^\S+(\s\S+){0,3}:\s*https?:\/\/\S+$/.test(text.trim());
+}
+
 /** Hora (e "editada") da mensagem. */
 function MessageMeta({ message: m }: { message: MessageRecord }) {
   return (
@@ -186,7 +191,7 @@ function Body({
           {f.location.live ? 'Localização em tempo real' : 'Localização'}
         </a>
       )}
-      {m.text && (
+      {m.text && !(f?.location && isOnlyLocation(m.text)) && (
         <p
           className={`break-words whitespace-pre-wrap ${
             jumbo ? (jumbo === 1 ? 'text-5xl' : 'text-4xl') + ' leading-tight' : 'text-[0.94rem]'

@@ -1,4 +1,5 @@
 import { RefreshCw, WifiOff, X } from 'lucide-react';
+import { useEffect } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 const HOUR = 60 * 60 * 1000;
@@ -15,6 +16,13 @@ export function UpdatePrompt() {
       if (registration) setInterval(() => void registration.update(), HOUR);
     },
   });
+
+  // O aviso de "pronto para offline" é só informativo: some sozinho.
+  useEffect(() => {
+    if (!offlineReady) return;
+    const t = setTimeout(() => setOfflineReady(false), 6000);
+    return () => clearTimeout(t);
+  }, [offlineReady, setOfflineReady]);
 
   if (!needRefresh && !offlineReady) return null;
 
