@@ -1,5 +1,5 @@
 import { Ban, ImageOff, MapPin, Phone, Video } from 'lucide-react';
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { MessageRecord } from '@/core/db/schema';
 import type { MediaKind } from '@/core/parser/types';
 import { authorColor, formatTime } from '@/lib/chatUtils';
@@ -57,6 +57,12 @@ export const MessageBubble = memo(function MessageBubble({
   const jumbo = !m.attachment && !m.flags?.deleted ? emojiOnlyCount(m.text) : 0;
   // Figurinha sem legenda e emojis grandes aparecem sem balão, como no WhatsApp.
   const bare = jumbo > 0 || (m.attachment?.kind === 'sticker' && !m.text);
+  const kind = m.attachment?.kind;
+  // Foto/vídeo/GIF ocupam a largura do balão, com uma margem fina em volta.
+  const visual = (kind === 'image' || kind === 'video' || kind === 'gif') && !m.flags?.deleted;
+  // Sem legenda, a hora vai dentro da mídia (sobre a foto, ou na linha do áudio).
+  const inlineMeta = (visual || kind === 'audio') && !m.text && !m.flags?.deleted;
+  const meta = <MessageMeta message={m} />;
 
   return (
     <div
@@ -65,9 +71,11 @@ export const MessageBubble = memo(function MessageBubble({
       }`}
     >
       <div
-        className={`relative max-w-[85%] min-w-[5.5rem] rounded-lg px-2.5 pt-1.5 pb-1 shadow-sm transition-shadow sm:max-w-[65%] ${
-          focused ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-transparent' : ''
-        } ${
+        className={`relative rounded-lg shadow-sm transition-shadow ${
+          visual
+            ? 'w-[min(20.5rem,78vw)] p-1'
+            : 'max-w-[85%] min-w-[5.5rem] px-2.5 pt-1.5 pb-1 sm:max-w-[65%]'
+        } ${focused ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-transparent' : ''} ${
           mine ? 'bg-bubble-out dark:bg-bubble-out-dark' : 'bg-white dark:bg-bubble-in-dark'
         } ${groupStart ? (mine ? 'rounded-tr-none' : 'rounded-tl-none') : ''} ${
           bare ? '!bg-transparent px-0 !shadow-none' : ''
@@ -76,35 +84,65 @@ export const MessageBubble = memo(function MessageBubble({
         {groupStart && <Tail mine={mine} hidden={bare} />}
 
         {showAuthor && groupStart && m.author && (
-          <p className={`mb-0.5 text-[0.8rem] font-medium ${authorColor(m.author)}`}>{m.author}</p>
+          <p
+            className={`mb-0.5 text-[0.8rem] font-medium ${authorColor(m.author)} ${
+              visual ? 'px-1.5 pt-0.5' : ''
+            }`}
+          >
+            {m.author}
+          </p>
         )}
 
-        <Body message={m} jumbo={jumbo} mine={mine} highlight={highlight} />
+        <Body
+          message={m}
+          jumbo={jumbo}
+          mine={mine}
+          highlight={highlight}
+          visual={visual}
+          meta={inlineMeta ? meta : undefined}
+        />
 
-        <p
-          className={`float-right mt-1 ml-3 flex items-center gap-1 text-[0.68rem] leading-none text-slate-500 dark:text-slate-400 ${
-            bare ? 'rounded bg-black/40 px-1 py-0.5 !text-white' : ''
-          }`}
-        >
-          {m.flags?.edited && <span>editada</span>}
-          <time dateTime={new Date(m.ts).toISOString()}>{formatTime(m.ts)}</time>
-        </p>
-        <div className="clear-both" />
+        {!inlineMeta && (
+          <>
+            <p
+              className={`float-right mt-1 ml-3 text-slate-500 dark:text-slate-400 ${
+                bare ? 'rounded bg-black/40 px-1 py-0.5 !text-white' : ''
+              } ${visual ? 'mr-1.5 mb-0.5' : ''}`}
+            >
+              {meta}
+            </p>
+            <div className="clear-both" />
+          </>
+        )}
       </div>
     </div>
   );
 });
+
+/** Hora (e "editada") da mensagem. */
+function MessageMeta({ message: m }: { message: MessageRecord }) {
+  return (
+    <span className="flex items-center gap-1 text-[0.68rem] leading-none whitespace-nowrap">
+      {m.flags?.edited && <span>editada</span>}
+      <time dateTime={new Date(m.ts).toISOString()}>{formatTime(m.ts)}</time>
+    </span>
+  );
+}
 
 function Body({
   message: m,
   jumbo,
   mine,
   highlight,
+  visual,
+  meta,
 }: {
   message: MessageRecord;
   jumbo: number;
   mine: boolean;
   highlight?: string;
+  visual: boolean;
+  meta?: ReactNode;
 }) {
   const f = m.flags;
 
@@ -136,7 +174,7 @@ function Body({
 
   return (
     <>
-      {m.attachment && <Attachment message={m} mine={mine} />}
+      {m.attachment && <Attachment message={m} mine={mine} meta={meta} />}
       {f?.location && (
         <a
           href={f.location.url}
@@ -152,7 +190,7 @@ function Body({
         <p
           className={`break-words whitespace-pre-wrap ${
             jumbo ? (jumbo === 1 ? 'text-5xl' : 'text-4xl') + ' leading-tight' : 'text-[0.94rem]'
-          }`}
+          } ${visual ? 'px-1.5 pt-1' : ''}`}
         >
           <FormattedText text={m.text} highlight={highlight} />
         </p>

@@ -1,4 +1,4 @@
-import type { AppDB, MediaBackend } from '@/core/db/schema';
+import type { AppDB, MediaBackend, MediaRecord } from '@/core/db/schema';
 import { mimeTypeFromFileName } from '@/core/parser/media';
 
 /**
@@ -139,6 +139,30 @@ export async function readMedia(db: AppDB, chatId: string, fileName: string): Pr
   } catch {
     return null;
   }
+}
+
+/** O arquivo de uma mídia registrada ainda existe (com o tamanho esperado)? */
+export async function mediaFileExists(db: AppDB, record: MediaRecord): Promise<boolean> {
+  if (record.backend === 'idb') {
+    return !!(await db.mediaBlobs.get([record.chatId, record.fileName]));
+  }
+  const root = await opfsRoot(false);
+  if (!root) return false;
+  try {
+    const dir = await root.getDirectoryHandle(safeName(record.chatId));
+    const file = await (await dir.getFileHandle(safeName(record.fileName))).getFile();
+    return file.size === record.size;
+  } catch {
+    return false;
+  }
+}
+
+/** Mídias registradas da conversa cujo arquivo sumiu (ex.: navegador limpou o armazenamento). */
+export async function lostMedia(db: AppDB, chatId: string): Promise<MediaRecord[]> {
+  const rows = await db.media.where('chatId').equals(chatId).toArray();
+  const lost: MediaRecord[] = [];
+  for (const r of rows) if (!(await mediaFileExists(db, r))) lost.push(r);
+  return lost;
 }
 
 /** Remove arquivos de mídia de uma conversa (todos ou só os informados). */

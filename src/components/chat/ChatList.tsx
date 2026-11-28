@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import type { SearchKind } from '@/core/search';
 import { Link, NavLink } from 'react-router';
 import { db, type ChatRecord } from '@/core/db';
+import { isSelfAlias } from '@/core/import/merge';
 import { useGlobalMe } from '@/hooks/useMe';
 import { formatListDate, searchKey } from '@/lib/chatUtils';
 import { ChatAvatar } from './ChatAvatar';
@@ -143,7 +144,7 @@ function ChatListItem({ chat, me }: { chat: ChatRecord; me: string | undefined }
   let preview = 'Nenhuma mensagem';
   if (last) {
     const prefix =
-      owner && last.author === owner
+      isSelfAlias(last.author) || (owner && last.author === owner)
         ? 'Você: '
         : chat.isGroup && last.author
           ? `${last.author}: `

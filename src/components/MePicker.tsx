@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { UserRound } from 'lucide-react';
 import { db } from '@/core/db';
-import { suggestMe } from '@/core/import/merge';
+import { isSelfAlias, suggestMe } from '@/core/import/merge';
 import { ME_KEY, setMe } from '@/core/storage';
 
 /**
@@ -16,13 +16,16 @@ export function MePicker() {
 
   // Participantes ordenados por em quantas conversas aparecem.
   const freq = new Map<string, number>();
-  for (const c of chats) for (const p of c.participants) freq.set(p, (freq.get(p) ?? 0) + 1);
+  for (const c of chats) {
+    for (const p of c.participants) if (!isSelfAlias(p)) freq.set(p, (freq.get(p) ?? 0) + 1);
+  }
   const options = [...freq.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([name]) => name);
 
   const suggested = suggestMe(chats);
-  const value = saved ?? '';
+  // "Você" (de algumas ferramentas) já é reconhecido sozinho; não é uma escolha válida.
+  const value = saved && !isSelfAlias(saved) ? saved : '';
 
   return (
     <div className="mt-6 rounded-2xl bg-white p-4 dark:bg-panel-dark">
@@ -32,7 +35,7 @@ export function MePicker() {
       </label>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
         Suas mensagens aparecem à direita, como no WhatsApp.
-        {!saved && suggested && (
+        {!value && suggested && (
           <>
             {' '}
             Sugestão: <strong>{suggested}</strong> (aparece em todas as conversas).
@@ -53,7 +56,7 @@ export function MePicker() {
             </option>
           ))}
         </select>
-        {!saved && suggested && (
+        {!value && suggested && (
           <button
             type="button"
             onClick={() => void setMe(suggested)}

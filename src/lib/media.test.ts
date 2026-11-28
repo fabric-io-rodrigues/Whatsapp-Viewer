@@ -64,3 +64,23 @@ describe('arquivos', () => {
     expect(fileExtension('sem-extensao')).toBe('');
   });
 });
+
+describe('onda sonora', () => {
+  it('reduz amostras a barras normalizadas', async () => {
+    const { computePeaks } = await import('./waveform');
+    const samples = new Float32Array(1000);
+    for (let i = 0; i < 1000; i++) samples[i] = i < 500 ? 0.1 : 0.8;
+    const peaks = computePeaks(samples, 10);
+    expect(peaks).toHaveLength(10);
+    expect(Math.max(...peaks)).toBe(1);
+    expect(peaks[0]).toBeLessThan(peaks[9]!);
+    expect(Math.min(...peaks)).toBeGreaterThanOrEqual(0.12);
+  });
+
+  it('barras decorativas são estáveis e dentro do intervalo', async () => {
+    const { syntheticPeaks } = await import('./waveform');
+    const a = syntheticPeaks('x.opus', 20);
+    expect(a).toEqual(syntheticPeaks('x.opus', 20));
+    expect(a.every((v) => v >= 0.2 && v <= 1)).toBe(true);
+  });
+});

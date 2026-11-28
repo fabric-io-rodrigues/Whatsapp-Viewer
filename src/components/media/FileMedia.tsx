@@ -31,10 +31,10 @@ export function DocumentMedia({ chatId, fileName, displayName, pages }: DocProps
     ext,
   ].filter(Boolean);
 
-  if (media.status === 'missing') {
+  if (media.status === 'missing' || media.status === 'lost') {
     return (
       <>
-        <MissingMedia label="Documento não encontrado no arquivo" />
+        <MissingMedia label="Documento não encontrado no arquivo" lost={media.status === 'lost'} />
         <p className="mb-1 truncate text-xs text-slate-500">{name}</p>
       </>
     );
@@ -100,7 +100,10 @@ export function ContactMedia({ chatId, fileName }: { chatId: string; fileName: s
     };
   }, [chatId, fileName]);
 
-  if (media.status === 'missing') return <MissingMedia label="Contato não encontrado no arquivo" />;
+  if (media.status === 'missing' || media.status === 'lost')
+    return (
+      <MissingMedia label="Contato não encontrado no arquivo" lost={media.status === 'lost'} />
+    );
 
   const fallbackName = friendlyFileName(fileName).replace(/\.vcf$/i, '');
   const list =

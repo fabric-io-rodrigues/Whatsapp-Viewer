@@ -1,4 +1,5 @@
 import type { MessageRecord } from '@/core/db/schema';
+import { isSelfAlias } from '@/core/import/merge';
 import { dayKey } from '@/lib/chatUtils';
 
 export type Row =
@@ -50,7 +51,7 @@ export function buildRows(messages: readonly MessageRecord[], me: string | undef
       kind: 'message',
       key: `m-${m.seq}`,
       message: m,
-      mine: !system && !!me && m.author === me,
+      mine: !system && (isSelfAlias(m.author) || (!!me && m.author === me)),
       groupStart,
     });
     prev = m;

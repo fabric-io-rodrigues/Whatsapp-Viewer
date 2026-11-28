@@ -62,6 +62,10 @@ export interface MediaRecord {
   size: number;
   kind: MediaKind;
   backend: MediaBackend;
+  /** Áudio: barras da onda sonora (0..1), calculadas na primeira exibição. */
+  peaks?: number[];
+  /** Áudio/vídeo: duração em segundos. */
+  duration?: number;
 }
 
 export interface MediaBlobRecord {

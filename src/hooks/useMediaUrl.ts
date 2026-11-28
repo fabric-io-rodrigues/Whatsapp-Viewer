@@ -10,6 +10,8 @@ import { readMedia } from '@/core/media/mediaStore';
 interface Entry {
   promise: Promise<string | null>;
   url: string | null;
+  /** O registro existe, mas o arquivo sumiu do aparelho. */
+  lost: boolean;
   refs: number;
   lastUsed: number;
 }
@@ -23,9 +25,19 @@ function acquire(chatId: string, fileName: string): Entry {
   const key = keyOf(chatId, fileName);
   let entry = cache.get(key);
   if (!entry) {
-    const created: Entry = { promise: Promise.resolve(null), url: null, refs: 0, lastUsed: 0 };
+    const created: Entry = {
+      promise: Promise.resolve(null),
+      url: null,
+      lost: false,
+      refs: 0,
+      lastUsed: 0,
+    };
     created.promise = readMedia(db, chatId, fileName)
-      .then((blob) => (created.url = blob ? URL.createObjectURL(blob) : null))
+      .then(async (blob) => {
+        if (blob) return (created.url = URL.createObjectURL(blob));
+        created.lost = !!(await db.media.get([chatId, fileName]));
+        return null;
+      })
       .catch(() => null);
     entry = created;
     cache.set(key, entry);
@@ -38,6 +50,11 @@ function acquire(chatId: string, fileName: string): Entry {
 function release(entry: Entry): void {
   entry.refs = Math.max(0, entry.refs - 1);
   entry.lastUsed = performance.now();
+  // Mídia ausente não fica em cache: pode ser recuperada reimportando o zip.
+  if (entry.refs === 0 && entry.url === null) {
+    for (const [key, e] of cache) if (e === entry) cache.delete(key);
+    return;
+  }
   const idle = [...cache.entries()].filter(([, e]) => e.refs === 0);
   if (idle.length <= MAX_IDLE) return;
   idle.sort((a, b) => a[1].lastUsed - b[1].lastUsed);
@@ -56,7 +73,9 @@ export function clearMediaUrlCache(): void {
 export type MediaUrlState =
   | { status: 'loading'; url?: undefined }
   | { status: 'ready'; url: string }
-  | { status: 'missing'; url?: undefined };
+  | { status: 'missing'; url?: undefined }
+  /** Estava salvo, mas o navegador apagou o arquivo: reimportar o zip recupera. */
+  | { status: 'lost'; url?: undefined };
 
 /** URL de uma mídia salva; `missing` se o arquivo não veio no zip. */
 export function useMediaUrl(chatId: string, fileName: string | undefined): MediaUrlState {
@@ -69,7 +88,10 @@ export function useMediaUrl(chatId: string, fileName: string | undefined): Media
     const entry = acquire(chatId, fileName);
     void entry.promise.then((url) => {
       if (!active) return;
-      setState({ key, value: url ? { status: 'ready', url } : { status: 'missing' } });
+      setState({
+        key,
+        value: url ? { status: 'ready', url } : { status: entry.lost ? 'lost' : 'missing' },
+      });
     });
     return () => {
       active = false;

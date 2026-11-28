@@ -224,4 +224,26 @@ describe('importFile', () => {
     expect(fourth.chats[0]).toMatchObject({ outcome: 'unchanged', messageCount: 4 });
     expect(await db.chats.count()).toBe(1);
   });
+
+  it('reimportar o mesmo zip recupera mídias que o navegador apagou', async () => {
+    const file = await makeZip('WhatsApp Chat - Ana Souza.zip', HEADER, {
+      '00000004-PHOTO-2026-02-03-09-03-00.jpg': PHOTO,
+    });
+    const first = await importFile(file, deps());
+    const chatId = first.chats[0]!.chatId;
+    // Simula o navegador apagando os arquivos (o registro no banco continua).
+    await db.mediaBlobs.clear();
+    expect(await readMedia(db, chatId, '00000004-PHOTO-2026-02-03-09-03-00.jpg')).toBeNull();
+
+    const again = await importFile(file, deps());
+    expect(again.status).toBe('imported');
+    expect(again.chats[0]).toMatchObject({ chatId, mediaRestored: 1, outcome: 'unchanged' });
+    const blob = await readMedia(db, chatId, '00000004-PHOTO-2026-02-03-09-03-00.jpg');
+    expect(new Uint8Array(await blob!.arrayBuffer())).toEqual(PHOTO);
+    expect((await db.chats.get(chatId))?.sources).toHaveLength(1);
+    expect(await db.chats.count()).toBe(1);
+
+    // Com tudo no lugar, o mesmo arquivo volta a ser "já importado".
+    expect((await importFile(file, deps())).status).toBe('already-imported');
+  });
 });

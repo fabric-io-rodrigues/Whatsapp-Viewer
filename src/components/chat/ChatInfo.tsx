@@ -1,6 +1,7 @@
 import { ArrowLeft, BarChart3, FileArchive, UserRound } from 'lucide-react';
 import { useMemo } from 'react';
 import { db, type ChatRecord, type MessageRecord } from '@/core/db';
+import { isSelfAlias } from '@/core/import/merge';
 import type { MediaKind } from '@/core/parser/types';
 import { dayKey, formatDayLabel } from '@/lib/chatUtils';
 import { formatDate, formatDateRange, formatCount, plural } from '@/lib/format';
@@ -68,11 +69,13 @@ export function ChatInfo({
             <option value="">
               Usar a escolha geral{globalMe ? ` (${globalMe})` : ' (não definida)'}
             </option>
-            {chat.participants.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
+            {chat.participants
+              .filter((p) => !isSelfAlias(p))
+              .map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
           </select>
         </section>
 

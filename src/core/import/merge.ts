@@ -59,17 +59,30 @@ export function planMerge<T extends KeyedMessage>(
   return { kind: 'union', messages, added: extra.length };
 }
 
+/** Autores que algumas ferramentas de exportação usam para o próprio usuário. */
+const SELF_ALIASES = /^(você|voce|you|tú|tu|yo|vous|du)$/i;
+
+export function isSelfAlias(name: string | null | undefined): boolean {
+  return !!name && SELF_ALIASES.test(name.trim());
+}
+
 /**
- * Sugere quem é "eu": o único participante presente em todas as conversas.
- * Precisa de pelo menos 2 conversas para ter alguma confiança.
+ * Sugere quem é "eu": o participante que aparece em mais conversas — em pelo menos 2,
+ * em mais da metade das conversas com mensagens e em mais conversas que qualquer outro.
+ * Conversas vazias (sem participantes) são ignoradas.
  */
 export function suggestMe(chats: readonly { participants: readonly string[] }[]): string | null {
-  if (chats.length < 2) return null;
-  let common = new Set(chats[0]!.participants);
-  for (const chat of chats.slice(1)) {
-    const next = new Set(chat.participants);
-    common = new Set([...common].filter((p) => next.has(p)));
-    if (common.size === 0) return null;
-  }
-  return common.size === 1 ? [...common][0]! : null;
+  // Conversas em que o próprio export já marca o usuário como "Você" não ajudam a descobrir o nome.
+  const withPeople = chats.filter(
+    (c) => c.participants.length > 0 && !c.participants.some(isSelfAlias),
+  );
+  if (withPeople.length < 2) return null;
+  const freq = new Map<string, number>();
+  for (const c of withPeople)
+    for (const p of new Set(c.participants)) freq.set(p, (freq.get(p) ?? 0) + 1);
+  const ranked = [...freq.entries()].sort((x, y) => y[1] - x[1]);
+  const [first, second] = ranked;
+  if (!first || first[1] < 2 || first[1] <= withPeople.length / 2) return null;
+  if (second && second[1] === first[1]) return null;
+  return first[0];
 }

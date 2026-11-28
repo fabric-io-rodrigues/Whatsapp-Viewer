@@ -169,6 +169,11 @@ function ChatSummary({ chat, alreadyImported }: { chat: ImportedChat; alreadyImp
           {formatDateRange(chat.firstTs, chat.lastTs)}
         </p>
       )}
+      {chat.mediaRestored > 0 && (
+        <p className="mt-1 text-brand-700 dark:text-brand-400">
+          {plural(chat.mediaRestored, 'mídia recuperada', 'mídias recuperadas')} deste arquivo.
+        </p>
+      )}
       {chat.mediaMissing > 0 && (
         <p className="mt-1 text-slate-500 dark:text-slate-400">
           {plural(chat.mediaMissing, 'anexo não veio', 'anexos não vieram')} no arquivo (exportação

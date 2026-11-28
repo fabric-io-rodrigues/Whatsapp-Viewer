@@ -60,4 +60,9 @@ describe('buildRows', () => {
     expect(msgs.map((r) => r.mine)).toEqual([true, false, true]);
     expect(msgs[2]?.groupStart).toBe(true);
   });
+
+  it('"Você" é sempre do usuário, mesmo sem escolha de "quem sou eu"', () => {
+    const rows = buildRows([m(at(3, 9), 'Você'), m(at(3, 9, 1), 'Ana')], undefined);
+    expect(rows.filter((r) => r.kind === 'message').map((r) => r.mine)).toEqual([true, false]);
+  });
 });

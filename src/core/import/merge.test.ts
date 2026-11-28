@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messageKeys, stableFileName } from './keys';
-import { overlapRatio, planMerge, suggestMe, type KeyedMessage } from './merge';
+import { isSelfAlias, overlapRatio, planMerge, suggestMe, type KeyedMessage } from './merge';
 
 const msg = (key: string, ts: number, system = false): KeyedMessage => ({ key, ts, system });
 
@@ -66,6 +66,33 @@ describe('suggestMe', () => {
     expect(suggestMe([{ participants: ['Eu', 'Ana'] }, { participants: ['Bruno', 'Eu'] }])).toBe(
       'Eu',
     );
+  });
+
+  it('ignora conversas vazias e tolera uma conversa sem "eu"', () => {
+    expect(
+      suggestMe([
+        { participants: ['Eu', 'Ana'] },
+        { participants: [] },
+        { participants: ['Bruno', 'Eu'] },
+        { participants: ['Carla'] },
+        { participants: ['Eu', 'Diego'] },
+      ]),
+    ).toBe('Eu');
+  });
+
+  it('ignora conversas em que o export já chama o usuário de "Você"', () => {
+    expect(
+      suggestMe([
+        { participants: ['Eu Mesmo', 'Ana'] },
+        { participants: ['Bruno', 'Eu Mesmo'] },
+        { participants: ['Você', 'Carla'] },
+        { participants: ['Você', 'Diego'] },
+        { participants: ['Você', 'Elisa'] },
+      ]),
+    ).toBe('Eu Mesmo');
+    expect(isSelfAlias('Você')).toBe(true);
+    expect(isSelfAlias('You')).toBe(true);
+    expect(isSelfAlias('Vocês')).toBe(false);
   });
 
   it('não sugere com uma conversa só ou com ambiguidade', () => {

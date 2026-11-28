@@ -7,7 +7,7 @@ import {
 import type { AppDB, ChatRecord, MediaRecord, MessageRecord } from '@/core/db/schema';
 import { messageSearchText, titleKey } from '@/core/db/schema';
 import type { MediaWriter } from '@/core/media/mediaStore';
-import { deleteMediaFiles } from '@/core/media/mediaStore';
+import { deleteMediaFiles, lostMedia, mediaFileExists } from '@/core/media/mediaStore';
 import { chatTitleForZipEntry, chatTitleFromFileName } from '@/core/parser/chatTitle';
 import { mediaKindFromFileName } from '@/core/parser/media';
 import { parseChat } from '@/core/parser/parseChat';
@@ -37,6 +37,8 @@ export interface ImportedChat {
   addedMessages: number;
   /** Anexos citados na conversa que não vieram no zip. */
   mediaMissing: number;
+  /** Mídias cujo arquivo tinha sumido do aparelho e foram recuperadas deste zip. */
+  mediaRestored: number;
   /** A conversa não tem nenhuma mensagem (só avisos de sistema, ou nada). */
   empty: boolean;
   warnings: string[];
@@ -107,7 +109,11 @@ export async function importFile(
     ),
   );
   if (already.length > 0) {
-    return { status: 'already-imported', chats: already.map((c) => summarize(c, 'unchanged')) };
+    // Se o navegador apagou arquivos de mídia, reimportar o mesmo zip os recupera.
+    const lost = await Promise.all(already.map((c) => lostMedia(db, c.id)));
+    if (lost.every((l) => l.length === 0)) {
+      return { status: 'already-imported', chats: already.map((c) => summarize(c, 'unchanged')) };
+    }
   }
 
   onProgress({ phase: 'reading', progress: 0 });
@@ -268,12 +274,11 @@ async function importChat(
   const referenced = new Set(
     finalMessages.flatMap((m) => (m.attachment ? [m.attachment.fileName] : [])),
   );
-  const { missing, warnings: mediaWarnings } = await saveMedia(
-    chat.id,
-    referenced,
-    mediaEntries,
-    deps,
-  );
+  const {
+    missing,
+    restored,
+    warnings: mediaWarnings,
+  } = await saveMedia(chat.id, referenced, mediaEntries, deps);
   await collectUnusedMedia(db, chat.id, referenced);
 
   // Estatísticas finais + registro da origem (só no fim: se algo falhar no meio,
@@ -284,7 +289,11 @@ async function importChat(
     ...stats,
     mediaCount: await db.media.where('chatId').equals(chat.id).count(),
     sources: [
-      ...chat.sources,
+      // Reimportar o mesmo arquivo (ex.: para recuperar mídias) não duplica a origem.
+      ...chat.sources.filter(
+        (s) =>
+          !(s.name === file.name && s.size === file.size && s.lastModified === file.lastModified),
+      ),
       {
         name: file.name,
         size: file.size,
@@ -297,7 +306,12 @@ async function importChat(
   await db.chats.put(chat);
   onProgress({ phase: 'media', progress: 1 });
 
-  return { ...summarize(chat, outcome), addedMessages, mediaMissing: missing };
+  return {
+    ...summarize(chat, outcome),
+    addedMessages,
+    mediaMissing: missing,
+    mediaRestored: restored,
+  };
 }
 
 /** Procura uma conversa já importada que seja a mesma (outra exportação dela). */
@@ -385,10 +399,12 @@ async function saveMedia(
   referenced: ReadonlySet<string>,
   entries: Map<string, FileEntry>,
   deps: ChatDeps,
-): Promise<{ missing: number; warnings: string[] }> {
+): Promise<{ missing: number; restored: number; warnings: string[] }> {
   const { db, media, limits, onProgress } = deps;
   const warnings: string[] = [];
   let missing = 0;
+  let restored = 0;
+  const lostNames = new Set<string>();
 
   const toSave: FileEntry[] = [];
   for (const name of referenced) {
@@ -398,7 +414,14 @@ async function saveMedia(
       continue;
     }
     const existing = await db.media.get([chatId, name]);
-    if (existing && existing.size === entry.uncompressedSize) continue;
+    if (
+      existing &&
+      existing.size === entry.uncompressedSize &&
+      (await mediaFileExists(db, existing))
+    ) {
+      continue;
+    }
+    if (existing) lostNames.add(name);
 
     const ratio = entry.compressedSize > 0 ? entry.uncompressedSize / entry.compressedSize : 1;
     if (
@@ -443,10 +466,11 @@ async function saveMedia(
       backend: media.backend,
     };
     await db.media.put(record);
+    if (lostNames.has(fileName)) restored++;
     doneBytes += entry.uncompressedSize;
     report(0);
   }
-  return { missing, warnings };
+  return { missing, restored, warnings };
 }
 
 async function collectUnusedMedia(
@@ -498,6 +522,7 @@ function summarize(chat: ChatRecord, outcome: ImportedChat['outcome']): Imported
     outcome,
     addedMessages: 0,
     mediaMissing: 0,
+    mediaRestored: 0,
     empty: !chat.lastMessage,
     warnings: chat.warnings,
   };
