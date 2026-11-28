@@ -1,4 +1,5 @@
 import * as Comlink from 'comlink';
+import type { SearchFilters, SearchResult } from '@/core/search';
 import type { ImportFileResult, ImportProgress } from './importer';
 import type { ImportWorkerApi } from './import.worker';
 
@@ -39,4 +40,14 @@ export async function importInWorker(
   return worker().importFile(file, navigator.language, Comlink.proxy(onProgress));
 }
 
+/** Busca mensagens no worker. */
+export async function searchInWorker(
+  query: string,
+  filters: SearchFilters = {},
+  limit?: number,
+): Promise<SearchResult> {
+  return worker().search(query, filters, limit);
+}
+
 export type { ImportFileResult, ImportProgress, ImportedChat } from './importer';
+export type { SearchFilters, SearchHit, SearchResult } from '@/core/search';

@@ -5,7 +5,7 @@ import {
   type FileEntry,
 } from '@zip.js/zip.js/lib/zip-core-native.js';
 import type { AppDB, ChatRecord, MediaRecord, MessageRecord } from '@/core/db/schema';
-import { titleKey } from '@/core/db/schema';
+import { messageSearchText, titleKey } from '@/core/db/schema';
 import type { MediaWriter } from '@/core/media/mediaStore';
 import { deleteMediaFiles } from '@/core/media/mediaStore';
 import { chatTitleForZipEntry, chatTitleFromFileName } from '@/core/parser/chatTitle';
@@ -363,6 +363,7 @@ async function writeMessages(
     };
     if (m.attachment) record.attachment = m.attachment;
     if (m.flags) record.flags = m.flags;
+    record.norm = messageSearchText(record);
     return record;
   });
 

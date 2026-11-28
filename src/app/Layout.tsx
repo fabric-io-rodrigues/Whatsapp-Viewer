@@ -2,6 +2,7 @@ import { MessageCircle, ShieldCheck, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useMatch, useNavigate } from 'react-router';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { useImportQueue } from '@/state/importQueue';
 
 export function Layout() {
@@ -37,6 +38,8 @@ export function Layout() {
       <main className="min-h-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>
+
+      <UpdatePrompt />
 
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-brand-900/40 p-6 backdrop-blur-sm">

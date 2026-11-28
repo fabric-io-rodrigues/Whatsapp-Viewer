@@ -1,4 +1,5 @@
 import { Dexie, type EntityTable } from 'dexie';
+import { searchKey } from '@/core/text';
 import type {
   Attachment,
   DateOrder,
@@ -49,6 +50,8 @@ export interface MessageRecord {
   flags?: MessageFlags;
   /** Chave de conteúdo (para mesclar exportações repetidas). */
   key: string;
+  /** Texto normalizado para busca (sem acentos, minúsculo), inclui nome do anexo. */
+  norm?: string;
 }
 
 export type MediaBackend = 'opfs' | 'idb';
@@ -91,7 +94,26 @@ export function createDB(name = DB_NAME): AppDB {
     mediaBlobs: '[chatId+fileName], chatId',
     kv: 'key',
   });
+  // v2: campo "norm" para busca rápida (calculado para as mensagens já salvas).
+  db.version(2)
+    .stores({})
+    .upgrade((tx) =>
+      tx
+        .table<MessageRecord>('messages')
+        .toCollection()
+        .modify((m) => {
+          m.norm = messageSearchText(m);
+        }),
+    );
   return db;
+}
+
+/** Texto pesquisável de uma mensagem: texto + nome do anexo, normalizados. */
+export function messageSearchText(m: Pick<MessageRecord, 'text' | 'attachment'>): string {
+  const name = m.attachment
+    ? (m.attachment.displayName ?? m.attachment.fileName.replace(/^\d{8}-/, ''))
+    : '';
+  return searchKey(name ? `${m.text}\n${name}` : m.text);
 }
 
 export function titleKey(title: string): string {

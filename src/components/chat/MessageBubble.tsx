@@ -23,6 +23,10 @@ interface Props {
   mine: boolean;
   groupStart: boolean;
   showAuthor: boolean;
+  /** Termo de busca a destacar. */
+  highlight?: string;
+  /** Mensagem em foco (resultado de busca selecionado). */
+  focused?: boolean;
 }
 
 export const MessageBubble = memo(function MessageBubble({
@@ -30,6 +34,8 @@ export const MessageBubble = memo(function MessageBubble({
   mine,
   groupStart,
   showAuthor,
+  highlight,
+  focused,
 }: Props) {
   if (m.flags?.system) {
     const CallIcon = m.flags.call === 'video' ? Video : m.flags.call ? Phone : null;
@@ -59,7 +65,9 @@ export const MessageBubble = memo(function MessageBubble({
       }`}
     >
       <div
-        className={`relative max-w-[85%] min-w-[5.5rem] rounded-lg px-2.5 pt-1.5 pb-1 shadow-sm sm:max-w-[65%] ${
+        className={`relative max-w-[85%] min-w-[5.5rem] rounded-lg px-2.5 pt-1.5 pb-1 shadow-sm transition-shadow sm:max-w-[65%] ${
+          focused ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-transparent' : ''
+        } ${
           mine ? 'bg-bubble-out dark:bg-bubble-out-dark' : 'bg-white dark:bg-bubble-in-dark'
         } ${groupStart ? (mine ? 'rounded-tr-none' : 'rounded-tl-none') : ''} ${
           bare ? '!bg-transparent px-0 !shadow-none' : ''
@@ -71,7 +79,7 @@ export const MessageBubble = memo(function MessageBubble({
           <p className={`mb-0.5 text-[0.8rem] font-medium ${authorColor(m.author)}`}>{m.author}</p>
         )}
 
-        <Body message={m} jumbo={jumbo} mine={mine} />
+        <Body message={m} jumbo={jumbo} mine={mine} highlight={highlight} />
 
         <p
           className={`float-right mt-1 ml-3 flex items-center gap-1 text-[0.68rem] leading-none text-slate-500 dark:text-slate-400 ${
@@ -91,10 +99,12 @@ function Body({
   message: m,
   jumbo,
   mine,
+  highlight,
 }: {
   message: MessageRecord;
   jumbo: number;
   mine: boolean;
+  highlight?: string;
 }) {
   const f = m.flags;
 
@@ -144,7 +154,7 @@ function Body({
             jumbo ? (jumbo === 1 ? 'text-5xl' : 'text-4xl') + ' leading-tight' : 'text-[0.94rem]'
           }`}
         >
-          <FormattedText text={m.text} />
+          <FormattedText text={m.text} highlight={highlight} />
         </p>
       )}
     </>
